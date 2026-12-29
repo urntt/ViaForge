@@ -7,6 +7,9 @@ dependencies {
         exclude module: "launchwrapper"
     }
     library "org.slf4j:slf4j-api:2.0.17"
+
+    gameLibrary "io.netty:netty-all:4.0.23.Final"
+    gameLibrary "com.google.guava:guava:17.0"
 }
 
 unimined.minecraft {

@@ -1,3 +1,8 @@
 minecraft {
     mappings channel: "stable", version: "39-1.12"
 }
+
+dependencies {
+    gameLibrary "io.netty:netty-all:4.1.9.Final"
+    gameLibrary "com.google.guava:guava:21.0"
+}

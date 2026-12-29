@@ -17,9 +17,7 @@
     "connect.MixinNetHandlerLoginClient",
     "connect.MixinNetworkManager",
     "connect.MixinNetworkManager_5",
-    "connect.MixinServerPinger",
-    "javadowngrader.MixinBulkChunkType",
-    "javadowngrader.MixinChunkType"
+    "connect.MixinServerPinger"
   ],
   "verbose": true
 }

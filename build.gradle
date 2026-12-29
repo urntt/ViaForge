@@ -1,29 +1,3 @@
-import me.modmuss50.mpp.ReleaseType
-
-String runGitCommand(Project project, List<String> args) {
-    try {
-        def output = new ByteArrayOutputStream()
-        project.exec {
-            commandLine(["git"] + args)
-            standardOutput = output
-            ignoreExitValue = true
-        }
-
-        def result = output.toString("UTF-8").trim()
-        return result ? result : "unknown"
-    } catch (Exception ignored) {
-        return "unknown"
-    }
-}
-
-String latestCommitHash(Project project) {
-    return runGitCommand(project, ["rev-parse", "--short", "HEAD"])
-}
-
-String latestCommitMessage(Project project) {
-    return runGitCommand(project, ["log", "-1", "--pretty=%B"])
-}
-
 buildscript {
     // Unify build logic of all submodules in here, ugly but easier since we have to deal with a lot random stuff
     repositories {
@@ -42,7 +16,6 @@ buildscript {
         classpath "net.minecraftforge.gradle:ForgeGradle:[6.0.36,6.2)"
         classpath "org.spongepowered:mixingradle:0.7-SNAPSHOT"
         classpath "xyz.wagyourtail.jvmdowngrader:gradle-plugin:1.3.6"
-        classpath "me.modmuss50.mod-publish-plugin:me.modmuss50.mod-publish-plugin.gradle.plugin:1.1.0"
         classpath "net.raphimc.class-token-replacer:net.raphimc.class-token-replacer.gradle.plugin:1.1.7"
     }
 }
@@ -51,6 +24,8 @@ allprojects {
     apply plugin: "java-library"
     apply plugin: "com.gradleup.shadow"
     apply plugin: "xyz.wagyourtail.jvmdowngrader"
+
+    version = project.mod_version
 
     java {
         // Minecraft 1.17+ required Java 17 to compile,
@@ -87,6 +62,7 @@ allprojects {
                 artifact()
             }
         }
+        mavenCentral()
     }
 
     dependencies {
@@ -100,19 +76,103 @@ allprojects {
     }
 }
 
+// The Via libraries are made for Java 17 and get downgraded to Java 8 at the end of the build. These source sets take care
+// of what can't be downgraded:
+sourceSets {
+    java8 // Replacements for classes of ViaVersion that only work on newer Java versions, see viaVersionForJava8
+    java8Check // Checks the finished jars on Java 8, see the java8Check task of the submodules
+}
+
+configurations {
+    viaVersion {
+        transitive = false
+    }
+    bouncyCastle {
+        transitive = false
+    }
+    java8Implementation.extendsFrom(viaVersion, bouncyCastle)
+    java8CheckCompileOnly.extendsFrom(library)
+}
+
+dependencies {
+    viaVersion "com.viaversion:viaversion-common:${vv_version}"
+    bouncyCastle "org.bouncycastle:bcprov-jdk18on:${bouncycastle_version}"
+
+    // The oldest versions that the game comes with, just like ViaVersion does
+    java8CompileOnly "io.netty:netty-all:4.0.23.Final"
+    java8CompileOnly "com.google.guava:guava:17.0"
+
+    java8CheckCompileOnly sourceSets.main.output
+    java8CheckCompileOnly "io.netty:netty-all:4.0.23.Final"
+    java8CheckImplementation "org.ow2.asm:asm:${asm_version}"
+
+    testImplementation sourceSets.java8.output
+    testImplementation "org.bouncycastle:bcprov-jdk18on:${bouncycastle_version}"
+    testImplementation "io.netty:netty-all:4.0.23.Final"
+    testImplementation "com.google.guava:guava:17.0"
+    testImplementation platform("org.junit:junit-bom:${junit_version}")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+// The check is compiled for Java 8, but against libraries that haven't been downgraded yet
+configurations.java8CheckCompileClasspath.attributes {
+    attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, 17)
+}
+
+compileJava8Java.options.release = 8
+compileJava8CheckJava.options.release = 8
+
+test {
+    useJUnitPlatform()
+    // The replacements have to come before the classes they replace
+    classpath = sourceSets.java8.output + classpath
+}
+
+// ViaVersion with our replacements for the classes that can't be downgraded to Java 8
+tasks.register("viaVersionForJava8", Jar) {
+    description = "Replaces the classes of ViaVersion that can't be downgraded to Java 8."
+    archiveBaseName = "viaversion-common-java8"
+    archiveVersion = project.vv_version
+    destinationDirectory = temporaryDir
+    // Fails if one of our classes isn't excluded from ViaVersion's jar below
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+
+    from({ zipTree(configurations.viaVersion.singleFile) }) {
+        exclude("META-INF/MANIFEST.MF")
+        exclude("com/viaversion/viaversion/api/type/types/LongArrayType.class")
+        exclude("com/viaversion/viaversion/protocols/v26_3to26_4/crypto/SessionKeys26_4.class")
+    }
+    from(sourceSets.java8.output)
+    // Only what X25519Keys needs. The java8Check task fails if something is missing here.
+    from({ zipTree(configurations.bouncyCastle.singleFile) }) {
+        include("META-INF/LICENSE.md")
+        rename("LICENSE.md", "LICENSE_bouncycastle.md")
+        include("org/bouncycastle/math/ec/rfc7748/X25519.class")
+        include("org/bouncycastle/math/ec/rfc7748/X25519\$*.class")
+        include("org/bouncycastle/math/ec/rfc7748/X25519Field.class")
+        include("org/bouncycastle/math/raw/Mod.class")
+        include("org/bouncycastle/math/raw/Nat.class")
+        include("org/bouncycastle/util/Arrays.class")
+        include("org/bouncycastle/util/Arrays\$*.class")
+        include("org/bouncycastle/util/Integers.class")
+        include("org/bouncycastle/util/Objects.class")
+        include("org/bouncycastle/util/Pack.class")
+        includeEmptyDirs = false
+    }
+}
+
 subprojects {
     def applyFg = project.hasProperty("applyFg") ? Boolean.parseBoolean(project.applyFg) : true
     if (applyFg) {
         apply plugin: "net.minecraftforge.gradle"
         apply plugin: "org.spongepowered.mixin"
     }
-    apply plugin: "me.modmuss50.mod-publish-plugin"
 
     // Define the jar output attributes for all platforms
     base {
         group = "com.viaversion"
         archivesName = project.name
-        version = "4.4.0+" + (System.getenv("GITHUB_RUN_NUMBER") ?: "unknown")
         description = "Client-side ViaVersion implementation for MinecraftForge and NeoForge"
     }
 
@@ -124,6 +184,10 @@ subprojects {
     def versionId = Integer.parseInt(mcVersion.replace(".", ""))
 
     compileJava.options.encoding = "UTF-8"
+
+    configurations {
+        gameLibrary // What the game brings along of the libraries that the Via libraries use, for the java8Check task
+    }
 
     dependencies {
         library project(":") // Include the base project
@@ -176,12 +240,20 @@ subprojects {
         reobf {
             shadowJar {}
         }
+
+        // ForgeGradle only runs this for the assemble task, but the downgraded jar is made of its result
+        afterEvaluate {
+            tasks.named("downgradeJar") {
+                dependsOn("reobfShadowJar")
+            }
+        }
     }
 
     // Replace the version in the mod files with the project version
     // Since this depends on the platform version, we can't define it in the global scope :(
     tasks {
         processResources {
+            inputs.property("version", project.version)
             for (final def file in ["mcmod.info", "META-INF/mods.toml", "META-INF/neoforge.mods.toml"]) {
                 filesMatching(file) {
                     expand(
@@ -223,6 +295,14 @@ subprojects {
         configurations = [project.configurations.library] // Include the dependencies from the include configuration
         duplicatesStrategy DuplicatesStrategy.EXCLUDE
 
+        // Include ViaVersion with the classes that also work on Java 8
+        dependencies {
+            exclude(dependency("com.viaversion:viaversion-common"))
+        }
+        from({ zipTree(rootProject.tasks.viaVersionForJava8.archiveFile) })
+        dependsOn(rootProject.tasks.viaVersionForJava8)
+        relocate("org.bouncycastle", "com.viaversion.viaforge.libs.bouncycastle")
+
         // Prevent conflicts with Forge's weird service loading
         exclude("META-INF/maven/**")
 
@@ -259,11 +339,6 @@ subprojects {
             if (remapDevJarTask != null) {
                 remapDevJarTask.enabled = false
             }
-
-            tasks.matching { it.name == "publishCurseforge" || it.name == "publishModrinth" || it.name == "publishMods" }.configureEach {
-                dependsOn(remapArchiveTask)
-                dependsOn(tasks.named("shadeDowngradedApi"))
-            }
         }
     }
 
@@ -277,39 +352,20 @@ subprojects {
     // Downgrade the jar to Java 8 for Minecraft 1.16.5 and below
     jar.dependsOn("shadeDowngradedApi")
 
-    publishMods {
-        file = tasks.shadeDowngradedApi.archiveFile
-        def commitHash = latestCommitHash(rootProject)
-        def commitMessage = latestCommitMessage(rootProject).replaceAll("\\s+", " ").trim()
-        if (commitHash == "unknown" || commitMessage == "unknown") {
-            changelog = "A changelog can be found at https://github.com/ViaVersion/ViaForge/commits"
-        } else {
-            changelog = "[${commitHash}](https://github.com/ViaVersion/ViaForge/commit/${commitHash}) ${commitMessage}"
+    // The downgrade silently leaves what it has no replacement for, so check the result on Java 8
+    tasks.register("java8Check", JavaExec) {
+        group = "verification"
+        description = "Checks that the mod jar works on Java 8."
+        javaLauncher = javaToolchains.launcherFor {
+            languageVersion = JavaLanguageVersion.of(8)
         }
-        version = project.version.toString() + "+" + mcVersion
-        displayName = version
-        modLoaders.add("forge")
-        type = ReleaseType.ALPHA
-
-        curseforge {
-            accessToken = System.getenv("CURSEFORGE_TOKEN")
-            projectId = "418933"
-
-            javaVersions.add(JavaVersion.VERSION_1_8)
-            minecraftVersions.add(mcVersion.toString())
-
-            clientRequired = true
-        }
-        modrinth {
-            accessToken = System.getenv("MODRINTH_TOKEN")
-            projectId = "Z6se2s8f"
-
-            minecraftVersions.add(mcVersion.toString())
-        }
+        mainClass = "com.viaversion.viaforge.java8check.Java8Check"
+        // The game's own libraries take precedence over the ones in the jar
+        classpath(configurations.gameLibrary, shadeDowngradedApi.archiveFile, rootProject.sourceSets.java8Check.runtimeClasspath)
+        args(shadeDowngradedApi.archiveFile.get().asFile, project.game_protocol, project.newest_server_version)
+        outputs.upToDateWhen { true }
     }
-
-    // Make sure to have the re-obfuscated jar for publishing
-    tasks.publishMods.dependsOn tasks.build
+    tasks.check.dependsOn("java8Check")
 }
 
 dependencies {

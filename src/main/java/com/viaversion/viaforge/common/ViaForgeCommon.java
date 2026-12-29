@@ -35,6 +35,7 @@ import com.viaversion.viaversion.protocol.ProtocolPipelineImpl;
 import com.viaversion.viaforge.common.extended.ExtendedNetworkManager;
 import com.viaversion.viaforge.common.platform.ViaForgeConfig;
 import com.viaversion.viaforge.common.platform.ViaForgePlatform;
+import com.viaversion.viaforge.common.platform.ViaForgeProtocolBase;
 import com.viaversion.viaforge.common.protocoltranslator.platform.ViaForgePlatformLoader;
 import com.viaversion.viaforge.common.protocoltranslator.platform.ViaForgeViaVersionPlatform;
 import io.netty.channel.Channel;
@@ -110,8 +111,10 @@ public class ViaForgeCommon {
      * @param channel the channel to inject the pipeline into
      */
     public void inject(final Channel channel, final ExtendedNetworkManager networkManager) {
+        // Has to exist before the connection, which only has room for the data of the protocols that exist when it's created
+        final ViaForgeProtocolBase<?, ?, ?, ?> protocol = getPlatform().getCustomProtocol();
         final UserConnection user = new UserConnectionImpl(channel, true);
-        new ProtocolPipelineImpl(user).add(getPlatform().getCustomProtocol());
+        new ProtocolPipelineImpl(user).add(protocol);
 
         channel.attr(VF_VIA_USER).set(user);
         channel.attr(VF_NETWORK_MANAGER).set(networkManager);

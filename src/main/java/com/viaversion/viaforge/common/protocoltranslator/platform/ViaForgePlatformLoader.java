@@ -23,13 +23,17 @@ import com.viaversion.viaversion.api.platform.ViaPlatformLoader;
 import com.viaversion.viaversion.api.platform.providers.ViaProviders;
 import com.viaversion.viaversion.api.protocol.version.VersionProvider;
 import com.viaversion.viaversion.protocols.v1_8to1_9.provider.MovementTransmitterProvider;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.ConnectionOptionsProvider;
+import com.viaversion.viaversion.protocols.v26_3to26_4.provider.KeyExchangeProvider;
 import com.viaversion.viaforge.common.platform.ViaForgePlatform;
 import com.viaversion.viaforge.common.protocoltranslator.provider.ViaForgeClassicMPPassProvider;
+import com.viaversion.viaforge.common.protocoltranslator.provider.ViaForgeConnectionOptionsProvider;
 import com.viaversion.viaforge.common.protocoltranslator.provider.ViaForgeEncryptionProvider;
+import com.viaversion.viaforge.common.protocoltranslator.provider.ViaForgeKeyExchangeProvider;
 import com.viaversion.viaforge.common.protocoltranslator.provider.ViaForgeMovementTransmitterProvider;
 import com.viaversion.viaforge.common.protocoltranslator.provider.ViaForgeOldAuthProvider;
 import com.viaversion.viaforge.common.protocoltranslator.provider.ViaForgeBaseVersionProvider;
-import net.raphimc.vialegacy.protocol.classic.c0_28_30toa1_0_15.provider.ClassicMPPassProvider;
+import net.raphimc.vialegacy.protocol.classic.c0_28_30toa1_0_15.provider.ClassicMpPassProvider;
 import net.raphimc.vialegacy.protocol.release.r1_2_4_5tor1_3_1_2.provider.OldAuthProvider;
 import net.raphimc.vialegacy.protocol.release.r1_6_4tor1_7_2_5.provider.EncryptionProvider;
 import net.raphimc.vialegacy.protocol.release.r1_7_6_10tor1_8.provider.GameProfileFetcher;
@@ -51,7 +55,9 @@ public class ViaForgePlatformLoader implements ViaPlatformLoader {
         providers.use(OldAuthProvider.class, new ViaForgeOldAuthProvider());
         providers.use(GameProfileFetcher.class, platform.getGameProfileFetcher());
         providers.use(EncryptionProvider.class, new ViaForgeEncryptionProvider());
-        providers.use(ClassicMPPassProvider.class, new ViaForgeClassicMPPassProvider());
+        providers.use(ClassicMpPassProvider.class, new ViaForgeClassicMPPassProvider());
+        providers.use(KeyExchangeProvider.class, new ViaForgeKeyExchangeProvider());
+        providers.use(ConnectionOptionsProvider.class, new ViaForgeConnectionOptionsProvider());
     }
 
     @Override
