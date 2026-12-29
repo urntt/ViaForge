@@ -118,8 +118,10 @@ public class GuiProtocolSelector extends GuiScreen {
         drawCenteredString(fontRenderer, ChatFormatting.GOLD + "ViaForge", width / 4, 3, 16777215);
         GL11.glPopMatrix();
 
-        drawCenteredString(fontRenderer, "https://github.com/ViaVersion/ViaForge", width / 2, (fontRenderer.FONT_HEIGHT + 2) * 2 + 3, -1);
-        drawString(fontRenderer, status != null ? status : "Discord: http://discord.gg/viaversion", 3, 3, -1);
+        drawCenteredString(fontRenderer, "https://github.com/urntt/ViaForge", width / 2, (fontRenderer.FONT_HEIGHT + 2) * 2 + 3, -1);
+        if (status != null) {
+            drawString(fontRenderer, status, 3, 3, -1);
+        }
 
         super.drawScreen(mouseX, mouseY, partialTicks);
     }

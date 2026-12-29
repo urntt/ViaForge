@@ -5,7 +5,7 @@
     "description": "${description}",
     "version": "${version}",
     "mcversion": "[1.12,)",
-    "url": "https://github.com/ViaVersion/ViaForge",
+    "url": "https://github.com/urntt/ViaForge",
     "authorList": [
       "Florian Reuth (EnZaXD)"
     ],
