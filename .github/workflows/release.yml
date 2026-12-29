@@ -1,0 +1,73 @@
+# Publish a GitHub Release with the jars of all Minecraft versions, for the mod_version from
+# gradle.properties and with its section in CHANGELOG.md as release notes.
+#
+# Trigger it either by pushing the tag "v<version>", or by running it manually on a branch, which
+# creates that tag on the branch's latest commit. GitHub only offers the manual run if this file
+# is on the default branch.
+
+name: Release
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      # Checks the version before the build, which takes a while
+      - name: Prepare Release Notes
+        id: release
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          tag="v${version}"
+          if [ "$EVENT" = "push" ] && [ "$REF_NAME" != "$tag" ]; then
+            echo "::error::Tag $REF_NAME does not match the project version; expected $tag"
+            exit 1
+          fi
+          awk -v heading="## [${version}]" '
+            index($0, "## [") == 1 { if (found) exit; found = (index($0, heading) == 1); next }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # Gradle runs on the JDK 21, the JDK 8 is for checking the finished jars (java8Check)
+      - name: Set up JDK 8 and 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: |
+            8
+            21
+          distribution: 'temurin'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+      - name: Build with Gradle
+        run: ./gradlew build
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            "viaforge-mc189/build/libs/viaforge-mc189-${VERSION}.jar" \
+            "viaforge-mc1122/build/libs/viaforge-mc1122-${VERSION}.jar" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ViaForge $VERSION" \
+            --notes-file release-notes.md
