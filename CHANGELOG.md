@@ -18,8 +18,3 @@ The first version of this fork, based on the archived ViaForge 4.4.0 for Minecra
 ### Changed
 
 - Update to ViaVersion and ViaBackwards 5.13.2, ViaRewind 4.2.1, ViaAprilFools 4.3.0 and ViaLegacy 3.1.0.
-
-### Fixed
-
-- The first server joined after starting the game could disconnect the player with an `ArrayIndexOutOfBoundsException`
-  when certain items were received.
