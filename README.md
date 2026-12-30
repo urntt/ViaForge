@@ -38,6 +38,8 @@ using the Forge Loader.
 
 Dev builds: https://github.com/urntt/ViaForge/actions
 
+If you encounter any issues, please report them on [the issue tracker](https://github.com/urntt/ViaForge/issues).
+
 ## How to (Developers)
 
 ### How to build
